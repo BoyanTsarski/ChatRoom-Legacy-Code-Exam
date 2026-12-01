@@ -6,6 +6,14 @@ namespace ChatRoom.Services.Contracts
 {
     public interface IUserService
     {
-        // Add methods here
+        /// <summary>Users that are not yet members of the room, or null if the room does not exist.</summary>
+        Task<UserFormModel> GetUsersToAddAsync(int chatRoomId);
+
+        /// <summary>Members of the room other than its owner, or null if the room does not exist.</summary>
+        Task<UserFormModel> GetUsersToRemoveAsync(int chatRoomId);
+
+        Task<MembershipResult> AddUserToRoomAsync(int chatRoomId, string userId, string currentUserId);
+
+        Task<MembershipResult> RemoveUserFromRoomAsync(int chatRoomId, string userId, string currentUserId);
     }
 }

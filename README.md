@@ -1,39 +1,51 @@
 # ChatRoom Legacy Code Exam
 
-Starter project for a Software Engineering exam on maintaining legacy code.
-The source is taken from the supplied SoftUni exam skeleton. This repository
-contains the starting point, not a completed solution.
+**Student:** Boyan Tsarski
+**Class:** _(fill in your class)_
 
-Read the [exam instructions](docs/05.Working-with-Legacy-Code-Exam.docx).
+Solution of the Software Engineering exam on maintaining legacy code.
+The starting point was the supplied SoftUni ChatRoom skeleton
+(<https://github.com/Nik-Sun/ChatRoom-Legacy-Code-Exam>). The exam instructions
+are in [docs/05.Working-with-Legacy-Code-Exam.docx](docs/05.Working-with-Legacy-Code-Exam.docx).
 
-## Get your own working copy
+## Requirements
 
-1. Fork [this repository](https://github.com/Nik-Sun/ChatRoom-Legacy-Code-Exam)
-   to your GitHub account.
-2. Clone your fork to your computer and open `ChatRoom.sln`.
-3. Keep your changes in your own repository and submit its GitHub URL.
+- **.NET 10 SDK** (LTS), version `__SDK_VERSION__` was used. Check with `dotnet --version`.
+- An IDE that supports .NET 10 (Visual Studio 2026 or later, or JetBrains Rider), or just the .NET CLI.
+- **SQL Server** for running the web application. The default connection string
+  targets SQL Server Express **LocalDB**, which is installed with Visual Studio's
+  "ASP.NET and web development" workload.
+- No database is needed for the tests. They use the EF Core InMemory provider
+  (`ChatRoom.Tests.Common/TestDb.cs`).
 
-## Starting point and environment
+## Local database setup
 
-- The five projects currently target **.NET 6**. Upgrading all of them to
-  **.NET 10 LTS** is part of the exam and has not been done for you.
-- Install the .NET 10 SDK and an IDE that supports it, or use the .NET CLI.
-- The web application uses SQL Server. Its default connection string targets
-  SQL Server Express LocalDB on Windows; configure a local SQL Server instance
-  if you use a different environment.
-- Tests have an Entity Framework Core InMemory setup in
-  `ChatRoom.Tests.Common`. They must not require a running SQL Server instance.
-- Service interfaces, service implementations and test bodies are incomplete.
-  Some service files refer to model namespaces that are not yet present.
-  Completing the model organization, project references and namespaces is
-  part of extracting the service layer.
-- The initial Entity Framework Core package versions are inconsistent between
-  projects. Align compatible versions during the upgrade.
-- Make database operations asynchronous where appropriate and complete the
-  room-owner functionality for adding and removing members.
+The connection string is in `ChatRoom.WebApp/appsettings.json`:
 
-After completing the required upgrade and project changes, verify from the
-solution directory:
+```json
+"DefaultConnection": "Server=(localdb)\\mssqllocaldb;Database=ChatRoom;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True"
+```
+
+- With LocalDB, nothing has to be configured. On first start the application
+  calls `Database.EnsureCreated()`, which creates the `ChatRoom` database and seeds the demo data.
+- To use another SQL Server instance, change `Server=...` (for example
+  `Server=.\SQLEXPRESS` or `Server=localhost,1433;User Id=...;Password=...`).
+  Don't commit real credentials. Put them in user secrets instead:
+  `dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<connection string>" --project ChatRoom.WebApp`.
+- If a database created by the old .NET 6 version already exists, delete it
+  (for example in SQL Server Object Explorer) so it is recreated with the current seed.
+
+Demo accounts (password = username):
+
+| Username | Password |
+| --- | --- |
+| guest | guest |
+| guest2 | guest2 |
+| maria | maria |
+
+## Build, test and run
+
+From the solution directory:
 
 ```text
 dotnet restore ChatRoom.sln
@@ -42,34 +54,90 @@ dotnet test ChatRoom.sln
 dotnet run --project ChatRoom.WebApp
 ```
 
-Use the development URL printed by the application. The supplied launch
-profile uses `https://localhost:13369` and `http://localhost:13370`.
+The launch profile uses `https://localhost:13369` and `http://localhost:13370`.
+In Visual Studio, set `ChatRoom.WebApp` as the startup project and press F5.
+Run the tests from Test Explorer.
 
-## Application overview
+## What was changed
 
-ChatRoom provides registration, login, chat rooms, room membership and messages.
-The existing controllers contain database operations and business logic that
-must be extracted into services. The exam also requires completing room-owner
-actions for adding and removing members.
+### 1. Framework upgrade (.NET 6 → .NET 10 LTS)
 
-The supplied seed contains these demonstration accounts, with the username
-also used as the password:
+- All five projects (`ChatRoom.Data`, `ChatRoom.Services`, `ChatRoom.WebApp`,
+  `ChatRoom.Tests.Common`, `ChatRoom.Tests`) now target `net10.0`.
+- All EF Core / ASP.NET Core packages are aligned to **10.0.15**. Previously
+  they were mixed 6.0.11, 6.0.10 and 7.0.0 (InMemory):
 
-| Username | Password |
-| --- | --- |
-| guest | guest |
-| guest2 | guest2 |
-| maria | maria |
+| Package | Before | After |
+| --- | --- | --- |
+| Microsoft.EntityFrameworkCore | 6.0.11 | 10.0.15 |
+| Microsoft.EntityFrameworkCore.SqlServer | 6.0.11 | 10.0.15 |
+| Microsoft.EntityFrameworkCore.InMemory | 7.0.0 | 10.0.15 |
+| Microsoft.EntityFrameworkCore.Tools | 6.0.11 | 10.0.15 |
+| Microsoft.AspNetCore.Identity.EntityFrameworkCore | 6.0.11 | 10.0.15 |
+| Microsoft.AspNetCore.Identity.UI | 6.0.11 | 10.0.15 |
+| Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore | 6.0.11 | 10.0.15 |
+| Microsoft.NET.Test.Sdk | 17.1.0 | 18.8.1 |
+| NUnit | 3.13.3 | 4.6.1 |
+| NUnit3TestAdapter | 4.2.1 | 6.2.0 |
+| NUnit.Analyzers | 3.3.0 | 4.4.0 |
+| coverlet.collector | 3.1.2 | 6.0.4 |
+| Moq | 4.18.3 | 4.20.72 |
 
-## Submission
+- Removed obsolete or unused packages:
+  - `Microsoft.AspNetCore.Identity` 2.2.0. This is an old ASP.NET Core 2.x package; its types now come from the shared framework and `Identity.EntityFrameworkCore`.
+  - `Microsoft.AspNetCore.Mvc.Razor.RuntimeCompilation`. It was never used in `Program.cs` and is deprecated in .NET 10.
+  - `Microsoft.VisualStudio.Web.CodeGeneration.Design`. This is a scaffolding-only tool that isn't needed to build or run.
+- Added `TrustServerCertificate=True` to the connection string. Newer
+  Microsoft.Data.SqlClient versions encrypt connections by default, and local
+  SQL Server instances use a self-signed certificate.
+- Tests use the NUnit 4 constraint model (`Assert.That`), because the classic
+  `Assert.AreEqual` style was moved out of the core NUnit 4 API.
 
-Submit the URL of your own GitHub repository containing the complete solution,
-implemented tests and updated README. Include your name and class, required
-SDK version, local database setup, run/test instructions and a short description
-of your changes in the README. Ensure the teacher can access the repository.
+### 2. Refactoring
 
-Do not commit build outputs, IDE caches, database files or personal credentials.
-Passing empty test methods does not meet the testing requirement.
+- **Service layer**: `ChatService`, `HomeService`, `MessageService` and
+  `UserService` (in `ChatRoom.Services`) contain all database access and
+  business logic. They are used through `IChatService`, `IHomeService`,
+  `IMessageService` and `IUserService` and registered as scoped services in `Program.cs`.
+- **Models** were moved from `ChatRoom.WebApp/Models` to
+  `ChatRoom.Services/Models` (`ChatRoom.Services.Models.ChatRoom`, `.Home`,
+  `.Message`), and `ChatRoom.WebApp` now references `ChatRoom.Services`.
+- **Controllers** no longer use `ApplicationDbContext`. They only handle
+  requests, model validation, authorization checks and HTTP responses.
+- **Async**: all database operations use EF Core async methods (`FindAsync`,
+  `ToListAsync`, `FirstOrDefaultAsync`, `AnyAsync`, `SaveChangesAsync`, ...) and
+  are awaited all the way through the services and controller actions. No
+  `Task.Run`, `.Result` or `.Wait()` was added.
+- Deleting a room also removes its memberships and messages.
+
+### 3. Room membership management
+
+- Only the room owner can open **Add** / **Remove**, and this is checked on the
+  server (401 for non-owners, 404 for missing rooms or users).
+- **Add User** lists users who are not yet members. The POST action adds the
+  selected user and rejects duplicates.
+- **Remove User** (new GET/POST actions and `RemoveUser.cshtml`) lists the
+  room's members except the owner, who can't remove themselves. The POST
+  action removes the selected membership.
+- The membership logic is in `UserService` (`AddUserToRoomAsync`,
+  `RemoveUserFromRoomAsync`). It validates room, owner and user and returns a
+  `MembershipResult`. Invalid requests don't change any data and show an
+  error message on the form.
+- After a successful change, the user is redirected to the room page, which
+  shows the up-to-date member list.
+
+### 4. Tests
+
+`ChatRoom.Tests` contains NUnit tests for every service operation. They inherit
+`UnitTestsBase` and use `TestDb`, and each test gets its own InMemory database.
+They cover:
+
+- room details, create, edit, delete (including invalid rooms)
+- a user's rooms
+- message creation
+- users available to add or remove
+- adding and removing members, duplicate adds, invalid room or user, the owner
+  can't be removed, and a non-owner can't manage another user's room
 
 ## Source
 

@@ -1,9 +1,9 @@
 ﻿using System.Linq;
-using System.Security.Claims;
+using System.Threading.Tasks;
 
-using ChatRoom.Data;
+using ChatRoom.Services.Contracts;
+using ChatRoom.Services.Models.Message;
 using ChatRoom.WebApp.Claims;
-using ChatRoom.WebApp.Models.Message;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -14,15 +14,15 @@ namespace ChatRoom.WebApp.Controllers
     [Authorize]
     public class MessagesController : Controller
     {
-        private readonly ApplicationDbContext dbContext;
+        private readonly IMessageService messageService;
 
-        public MessagesController(ApplicationDbContext context)
+        public MessagesController(IMessageService messageService)
         {
-            this.dbContext = context;
+            this.messageService = messageService;
         }
 
         [HttpPost]
-        public IActionResult Create(int chatRoomId, MessageFormModel model)
+        public async Task<IActionResult> Create(int chatRoomId, MessageFormModel model)
         {
             if (!this.ModelState.IsValid)
             {
@@ -34,15 +34,7 @@ namespace ChatRoom.WebApp.Controllers
                 return this.RedirectToAction("Details", "ChatRoom", new { id = chatRoomId });
             }
 
-            Message message = new Message
-            {
-                Content = model.NewMessage,
-                ChatRoomId = chatRoomId,
-                OwnerId = this.User.Id()
-            };
-
-            this.dbContext.Messages.Add(message);
-            this.dbContext.SaveChanges();
+            await this.messageService.SaveMessageAsync(chatRoomId, model.NewMessage, this.User.Id());
 
             return this.RedirectToAction("Details", "ChatRoom", new { id = chatRoomId });
         }
